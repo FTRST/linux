@@ -52,6 +52,25 @@ properties:
       CS42L42 before communication starts.
     maxItems: 1
 
+  cirrus,dmic-bclk-en-gpios:
+    description:
+      GPIO that enables the bit clock for the built-in digital
+      microphones. Asserted while the ADC capture path is powered up.
+    maxItems: 1
+
+  cirrus,dmic-aop-en-gpios:
+    description:
+      GPIO that enables the AOP clock for the built-in digital
+      microphones. Asserted while the ADC capture path is powered up.
+    maxItems: 1
+
+  cirrus,aop-mclk-gpios:
+    description:
+      Active-low GPIO that enables the AOP master clock for the built-in
+      digital microphones. Asserted while the ADC capture path is powered
+      up.
+    maxItems: 1
+
   interrupts:
     description:
       Interrupt for CS42L42 IRQ line.
