@@ -29,8 +29,10 @@
 		simple-audio-card,format = "i2s";
 		simple-audio-card,bitclock-master = <&jack_cpu>;
 		simple-audio-card,frame-master = <&jack_cpu>;
-		simple-audio-card,widgets = "Headphone", "Headphones";
-		simple-audio-card,routing = "Headphones", "Jack HP";
+		simple-audio-card,widgets = "Headphone", "Headphones",
+				    "Microphone", "Headset Mic";
+		simple-audio-card,routing = "Headphones", "Jack HP",
+				    "Jack HS", "Headset Mic";
 		simple-audio-card,pin-switches = "Headphones";
 		simple-audio-card,aux-devs = <&jack_codec>;
 
@@ -42,6 +44,12 @@
 			sound-dai = <&jack_codec>;
 		};
 	};
+
+	/* The CS42L83 ADC also carries the built-in microphone input (Jack HS).
+	 * It is captured through the Headphones card's "Headset Mic" route: a
+	 * second simple-audio-card cannot share mca0/jack_codec (ASoC -19,
+	 * "already bound to card iPad Pro Headphones"), so there is no separate
+	 * microphones card. */
 
 	/*
 	 * Quad speakers: MCA2 playing to four MAX98721 amplifiers on one
@@ -184,12 +192,21 @@
 		#sound-dai-cells = <0>;
 		cirrus,ts-inv = <1>;
 		sound-name-prefix = "Jack";
+
+		/* Built-in DMIC clock enables on TCA7408 GPIO 2/5 and AOP MCLK. */
+		cirrus,dmic-bclk-en-gpios = <&tca7408 2 GPIO_ACTIVE_HIGH>;
+		cirrus,dmic-aop-en-gpios = <&tca7408 5 GPIO_ACTIVE_HIGH>;
+		cirrus,aop-mclk-gpios = <&pinctrl_aop 9 GPIO_ACTIVE_LOW>;
 	};
 };
 
-/* ADT mca0 function-i2s_route: aud0 -> pin0 */
+/* ADT mca0 function-i2s_route: aud0 -> pin0. SmartIO endpoint 0x28 is the
+ * TX channel; add the RX channel 0x29 so the headphone-jack codec can capture
+ * (s8000-mca drops .capture when dma-names has no "rx"). */
 &mca0 {
 	apple,i2s-switch = <&i2s_switch 0 0>;
+	dmas = <&sio 0x28>, <&sio 0x29>;
+	dma-names = "tx", "rx";
 };
 
 /* ADT mca2 function-i2s_route: aud2 -> pin2 */
