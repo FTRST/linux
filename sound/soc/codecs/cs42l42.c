@@ -482,7 +482,32 @@ static int cs42l42_hp_adc_ev(struct snd_soc_dapm_widget *w,
 
 	switch (event) {
 	case SND_SOC_DAPM_PRE_PMU:
+		if (w->shift == CS42L42_ADC_PDN_SHIFT) {
+			/*
+			 * The built-in DMICs need their BCLK/AOP clock enables
+			 * and MCLK asserted before the ADC powers up.
+			 */
+			if (cs42l42->dmic_bclk_en)
+				gpiod_set_value_cansleep(cs42l42->dmic_bclk_en, 1);
+			if (cs42l42->dmic_aop_en)
+				gpiod_set_value_cansleep(cs42l42->dmic_aop_en, 1);
+			if (cs42l42->aop_mclk)
+				gpiod_set_value_cansleep(cs42l42->aop_mclk, 1);
+			if (cs42l42->dmic_bclk_en || cs42l42->dmic_aop_en ||
+			    cs42l42->aop_mclk)
+				usleep_range(1000, 2000);
+		}
 		cs42l42->hp_adc_up_pending = true;
+		break;
+	case SND_SOC_DAPM_POST_PMD:
+		if (w->shift == CS42L42_ADC_PDN_SHIFT) {
+			if (cs42l42->dmic_bclk_en)
+				gpiod_set_value_cansleep(cs42l42->dmic_bclk_en, 0);
+			if (cs42l42->dmic_aop_en)
+				gpiod_set_value_cansleep(cs42l42->dmic_aop_en, 0);
+			if (cs42l42->aop_mclk)
+				gpiod_set_value_cansleep(cs42l42->aop_mclk, 0);
+		}
 		break;
 	case SND_SOC_DAPM_POST_PMU:
 		/* Only need one delay if HP and ADC are both powering-up */
@@ -514,7 +539,8 @@ static const struct snd_soc_dapm_widget cs42l42_dapm_widgets[] = {
 	/* Capture Path */
 	SND_SOC_DAPM_INPUT("HS"),
 	SND_SOC_DAPM_ADC_E("ADC", NULL, CS42L42_PWR_CTL1, CS42L42_ADC_PDN_SHIFT, 1,
-			   cs42l42_hp_adc_ev, SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU),
+			   cs42l42_hp_adc_ev, SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+					      SND_SOC_DAPM_POST_PMD),
 	SND_SOC_DAPM_AIF_OUT("SDOUT1", NULL, 0, CS42L42_ASP_TX_CH_EN, CS42L42_ASP_TX0_CH1_SHIFT, 0),
 	SND_SOC_DAPM_AIF_OUT("SDOUT2", NULL, 1, CS42L42_ASP_TX_CH_EN, CS42L42_ASP_TX0_CH2_SHIFT, 0),
 
@@ -2328,6 +2354,25 @@ int cs42l42_common_probe(struct cs42l42_private *cs42l42,
 		"reset", GPIOD_OUT_LOW);
 	if (IS_ERR(cs42l42->reset_gpio)) {
 		ret = PTR_ERR(cs42l42->reset_gpio);
+		goto err_disable_noreset;
+	}
+
+	cs42l42->dmic_bclk_en = devm_gpiod_get_optional(cs42l42->dev,
+			"cirrus,dmic-bclk-en", GPIOD_OUT_LOW);
+	if (IS_ERR(cs42l42->dmic_bclk_en)) {
+		ret = PTR_ERR(cs42l42->dmic_bclk_en);
+		goto err_disable_noreset;
+	}
+	cs42l42->dmic_aop_en = devm_gpiod_get_optional(cs42l42->dev,
+			"cirrus,dmic-aop-en", GPIOD_OUT_LOW);
+	if (IS_ERR(cs42l42->dmic_aop_en)) {
+		ret = PTR_ERR(cs42l42->dmic_aop_en);
+		goto err_disable_noreset;
+	}
+	cs42l42->aop_mclk = devm_gpiod_get_optional(cs42l42->dev,
+			"cirrus,aop-mclk", GPIOD_OUT_LOW);
+	if (IS_ERR(cs42l42->aop_mclk)) {
+		ret = PTR_ERR(cs42l42->aop_mclk);
 		goto err_disable_noreset;
 	}
 

@@ -29,6 +29,9 @@ struct  cs42l42_private {
 	struct device *dev;
 	struct regulator_bulk_data supplies[CS42L42_NUM_SUPPLIES];
 	struct gpio_desc *reset_gpio;
+	struct gpio_desc *dmic_bclk_en;
+	struct gpio_desc *dmic_aop_en;
+	struct gpio_desc *aop_mclk;
 	struct completion pdn_done;
 	struct snd_soc_jack *jack;
 	struct sdw_slave *sdw_peripheral;
